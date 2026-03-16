@@ -1,0 +1,14 @@
+/* styles.css — sample static file served by the Node.js static server */
+
+:root {
+  --primary: #00d4ff;
+  --bg: #060a0f;
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: #e2eaf5;
+}
+
+h1 { color: var(--primary); }

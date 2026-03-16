@@ -1,0 +1,10 @@
+{
+  "name": "Node Static Server",
+  "version": "1.0.0",
+  "description": "A zero-dependency HTTP static file server built with Node.js core modules",
+  "endpoints": [
+    { "method": "GET",  "path": "/api/status", "description": "Server runtime info" },
+    { "method": "GET",  "path": "/api/files",  "description": "List files in /public" },
+    { "method": "POST", "path": "/api/echo",   "description": "Echo back any JSON body" }
+  ]
+}

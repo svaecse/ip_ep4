@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Node Static Server</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #060a0f;
+      --surface: #0d1520;
+      --border: #1a2840;
+      --accent: #00d4ff;
+      --accent2: #7c3aed;
+      --green: #00ff9d;
+      --red: #ff4466;
+      --text: #e2eaf5;
+      --muted: #4a6080;
+      --mono: 'Space Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0.4;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 48px;
+      animation: slideDown 0.5s ease both;
+    }
+
+    .logo {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+
+    h1 {
+      font-family: var(--mono);
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .badge {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(0,255,157,0.08);
+      border: 1px solid rgba(0,255,157,0.2);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 0.75rem;
+      font-family: var(--mono);
+      color: var(--green);
+    }
+    .badge .dot {
+      width: 7px; height: 7px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulse 2s ease infinite;
+    }
+
+    /* Cards grid */
+    .grid { display: grid; gap: 20px; }
+    .grid-2 { grid-template-columns: 1fr 1fr; }
+
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      animation: fadeUp 0.5s ease both;
+    }
+    .card:nth-child(1) { animation-delay: 0.05s; }
+    .card:nth-child(2) { animation-delay: 0.1s; }
+    .card:nth-child(3) { animation-delay: 0.15s; }
+    .card:nth-child(4) { animation-delay: 0.2s; }
+
+    .card-title {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* Status stats */
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .stat-item {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 6px; }
+    .stat-value { font-family: var(--mono); font-size: 1rem; color: var(--accent); }
+
+    /* File list */
+    #file-list { display: flex; flex-direction: column; gap: 8px; }
+    .file-item {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-decoration: none;
+      color: var(--text);
+      transition: border-color 0.2s, background 0.2s;
+      font-size: 0.875rem;
+    }
+    .file-item:hover {
+      border-color: var(--accent);
+      background: rgba(0,212,255,0.05);
+    }
+    .file-icon { font-size: 1rem; }
+    .file-name { flex: 1; font-family: var(--mono); font-size: 0.8rem; }
+    .file-size { font-size: 0.7rem; color: var(--muted); }
+
+    /* Echo tester */
+    .input-row { display: flex; gap: 10px; margin-bottom: 12px; }
+    textarea {
+      flex: 1;
+      background: rgba(0,0,0,0.4);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      padding: 12px;
+      resize: vertical;
+      min-height: 80px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { border-color: var(--accent); }
+
+    button {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 12px 20px;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+      align-self: flex-start;
+    }
+    button:hover { opacity: 0.85; }
+    button:active { transform: scale(0.97); }
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    button.secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+    #echo-result, #log-output {
+      background: rgba(0,0,0,0.5);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      line-height: 1.7;
+      min-height: 60px;
+      padding: 14px;
+      color: var(--green);
+      overflow-y: auto;
+      max-height: 200px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Request log */
+    #log-output { color: var(--text); }
+    .log-line { color: var(--muted); }
+    .log-line .method { color: var(--accent); }
+    .log-line .status-ok { color: var(--green); }
+    .log-line .status-err { color: var(--red); }
+
+    /* How it works */
+    .steps { display: flex; flex-direction: column; gap: 12px; }
+    .step {
+      display: flex; gap: 14px; align-items: flex-start;
+    }
+    .step-num {
+      min-width: 28px; height: 28px;
+      background: rgba(0,212,255,0.1);
+      border: 1px solid rgba(0,212,255,0.3);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      margin-top: 1px;
+    }
+    .step-text { font-size: 0.875rem; line-height: 1.6; color: var(--muted); }
+    .step-text strong { color: var(--text); }
+    code {
+      background: rgba(0,212,255,0.08);
+      border: 1px solid rgba(0,212,255,0.15);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 1px 6px;
+      color: var(--accent);
+    }
+
+    /* Section labels */
+    .section-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 32px 0 14px;
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .empty { color: var(--muted); font-size: 0.8rem; padding: 12px 0; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">⚡</div>
+    <div>
+      <h1>node/static-server</h1>
+      <p style="font-size:0.8rem;color:var(--muted);margin-top:2px;">HTTP/1.1 · No dependencies · Node.js built-ins only</p>
+    </div>
+    <div class="badge">
+      <span class="dot"></span>
+      LIVE
+    </div>
+  </header>
+
+  <!-- Server Status -->
+  <p class="section-label">Server Status</p>
+  <div class="card">
+    <div class="card-title">Runtime Info</div>
+    <div class="stats" id="stats">
+      <div class="stat-item"><div class="stat-label">Status</div><div class="stat-value" id="s-status">—</div></div>
+      <div class="stat-item"><div class="stat-label">Uptime</div><div class="stat-value" id="s-uptime">—</div></div>
+      <div class="stat-item"><div class="stat-label">Node.js</div><div class="stat-value" id="s-node">—</div></div>
+      <div class="stat-item"><div class="stat-label">Memory</div><div class="stat-value" id="s-mem">—</div></div>
+    </div>
+  </div>
+
+  <!-- Files + Echo -->
+  <p class="section-label">Interact with Server</p>
+  <div class="grid grid-2">
+
+    <!-- Served Files -->
+    <div class="card">
+      <div class="card-title">Files in /public</div>
+      <div id="file-list"><p class="empty">Loading files…</p></div>
+    </div>
+
+    <!-- Echo API -->
+    <div class="card">
+      <div class="card-title">POST /api/echo — JSON Tester</div>
+      <div class="input-row">
+        <textarea id="echo-input" placeholder='{"message": "hello server!"}'></textarea>
+        <button onclick="sendEcho()">Send</button>
+      </div>
+      <div id="echo-result">// response will appear here</div>
+    </div>
+
+  </div>
+
+  <!-- Request Log -->
+  <p class="section-label">Live Request Log</p>
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="card-title" style="margin:0">Client-side API calls</div>
+      <button class="secondary" onclick="clearLog()">Clear</button>
+    </div>
+    <div id="log-output">// requests you make from this page will be logged here</div>
+  </div>
+
+  <!-- How it works -->
+  <p class="section-label">How It Works</p>
+  <div class="card">
+    <div class="card-title">Architecture</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-text"><strong>HTTP Server created</strong> with <code>http.createServer()</code> — no Express, no frameworks.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-text"><strong>Request routing</strong> — API paths (<code>/api/*</code>) are handled separately from static files.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-text"><strong>Static files</strong> served from <code>./public/</code> via <code>fs.createReadStream()</code> with correct MIME types.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-text"><strong>Path traversal protection</strong> — all resolved paths are checked against the <code>/public</code> root before serving.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-text"><strong>API endpoints</strong>: <code>GET /api/status</code>, <code>GET /api/files</code>, <code>POST /api/echo</code>.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const log = [];
+
+  function addLog(method, url, status) {
+    const time = new Date().toLocaleTimeString();
+    const statusClass = status >= 200 && status < 300 ? 'status-ok' : 'status-err';
+    log.unshift(`<span class="log-line">[${time}] <span class="method">${method}</span> ${url} → <span class="${statusClass}">${status}</span></span>`);
+    if (log.length > 20) log.pop();
+    document.getElementById('log-output').innerHTML = log.join('\n');
+  }
+
+  async function apiFetch(method, url, body) {
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    const data = await res.json();
+    addLog(method, url, res.status);
+    return data;
+  }
+
+  async function loadStatus() {
+    try {
+      const d = await apiFetch('GET', '/api/status');
+      document.getElementById('s-status').textContent = d.status;
+      document.getElementById('s-uptime').textContent = d.uptime;
+      document.getElementById('s-node').textContent = d.nodeVersion;
+      document.getElementById('s-mem').textContent = d.memoryMB + ' MB';
+    } catch { document.getElementById('s-status').textContent = 'error'; }
+  }
+
+  async function loadFiles() {
+    try {
+      const d = await apiFetch('GET', '/api/files');
+      const el = document.getElementById('file-list');
+      if (!d.files.length) { el.innerHTML = '<p class="empty">No files in /public</p>'; return; }
+      el.innerHTML = d.files.map(f => {
+        const icon = f.name.endsWith('.html') ? '📄' : f.name.endsWith('.css') ? '🎨' : f.name.endsWith('.js') ? '⚙️' : '📁';
+        const size = f.size < 1024 ? f.size + ' B' : (f.size/1024).toFixed(1) + ' KB';
+        return `<a class="file-item" href="/${f.name}" target="_blank">
+          <span class="file-icon">${icon}</span>
+          <span class="file-name">${f.name}</span>
+          <span class="file-size">${size}</span>
+        </a>`;
+      }).join('');
+    } catch { document.getElementById('file-list').innerHTML = '<p class="empty">Could not load files</p>'; }
+  }
+
+  async function sendEcho() {
+    const raw = document.getElementById('echo-input').value.trim();
+    const el = document.getElementById('echo-result');
+    try {
+      const parsed = JSON.parse(raw || '{}');
+      const d = await apiFetch('POST', '/api/echo', parsed);
+      el.textContent = JSON.stringify(d, null, 2);
+    } catch (e) {
+      el.style.color = 'var(--red)';
+      el.textContent = e.message.includes('JSON') ? '// Invalid JSON — check your input' : '// Request failed: ' + e.message;
+      setTimeout(() => el.style.color = '', 2000);
+    }
+  }
+
+  function clearLog() {
+    log.length = 0;
+    document.getElementById('log-output').innerHTML = '// cleared';
+  }
+
+  // Allow Ctrl+Enter to send echo
+  document.getElementById('echo-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey) sendEcho();
+  });
+
+  // Init
+  loadStatus();
+  loadFiles();
+  setInterval(loadStatus, 5000); // refresh status every 5 s
+</script>
+</body>
+</html>
